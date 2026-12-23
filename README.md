@@ -7,6 +7,10 @@ Write a post once, pick platforms, schedule it — PostPilot posts automatically
 ## The human approach
 
 - **Free open APIs** (Bluesky, Mastodon) use official SDKs with app passwords / tokens.
+- **Buffer** (recommended for LinkedIn, X, Threads, Instagram): one Buffer API key,
+  official connections, no browser. Posts are saved as drafts that wait for your
+  approval in Buffer (or queued, if you choose). Connect it with
+  `POST /api/accounts/connect/buffer` and `{api_key, channel_id, organization_id}`.
 - **Locked platforms** (Instagram, Twitter/X, LinkedIn, TikTok) capture a real browser
   session once: a visible browser opens, you log in normally, and the cookies are saved
   for silent headless reuse later.
@@ -36,6 +40,8 @@ Open http://localhost:8000
 | `app/ai.py` | Optional AI captions via xAI Grok (set `XAI_API_KEY`) |
 | `app/image_gen.py` | Optional AI image generation via xAI Grok (`grok-2-image`) |
 | `app/video_gen.py` | Local short-video slideshow from images via ffmpeg (no key) |
+| `app/music.py` | Original background music composed from a seed, laid under a video (no key, no licence) |
+| `app/platforms/buffer.py` | Buffer's official GraphQL API: drafts or queued posts, with image/video upload |
 | `app/video_ai.py` | Optional AI text-to-video via fal.ai or Replicate |
 | `static/index.html` | Entire frontend (Tailwind CDN + Alpine.js) |
 
@@ -46,6 +52,8 @@ The composer can build the media for a post, not just attach it:
 - **AI images** — describe an image; Grok (`grok-2-image`) generates it. Reuses `XAI_API_KEY`.
 - **Slideshow video** — turns the post's images into a 1080×1920 MP4 with fades and a gentle Ken Burns zoom. Pure ffmpeg, no API key, ideal for TikTok/Reels.
 - **AI text-to-video** — true generative video via fal.ai or Replicate (`FAL_KEY` / `REPLICATE_API_TOKEN` + a model id). Runs as a background job the UI polls.
+
+- **Background music** — `python -m app.music --video in.mp4 --out out.mp4 --seed 7` composes a calm lo-fi track (key, tempo and chords change with the seed) and lays it under the video. Standard library only, so it also runs in CI: Deb's Agent Studio uses it in a GitHub Action that films its 3D office after every change.
 
 All require `ffmpeg` on PATH for the slideshow path (the Dockerfile installs it).
 
