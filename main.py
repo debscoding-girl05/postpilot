@@ -550,6 +550,29 @@ async def connect_mastodon(payload: dict):
     return {"status": "connected", "platform": "mastodon", "username": username}
 
 
+@app.post("/api/accounts/connect/buffer")
+async def connect_buffer(payload: dict):
+    """Connect one Buffer channel (e.g. your LinkedIn) with a Buffer API key.
+
+    Posts then go through Buffer's official API: no browser, no session to capture.
+    mode "draft" (default) waits for your approval in Buffer; "queue" publishes.
+    """
+    api_key = payload.get("api_key", "").strip()
+    channel_id = payload.get("channel_id", "").strip()
+    organization_id = payload.get("organization_id", "").strip()
+    mode = "queue" if payload.get("mode") == "queue" else "draft"
+    if not api_key or not channel_id:
+        raise HTTPException(400, "api_key and channel_id are required")
+    auth = {"api_key": api_key, "channel_id": channel_id,
+            "organization_id": organization_id, "mode": mode}
+    driver = get_driver("buffer")
+    if not await driver.authenticate(auth):
+        raise HTTPException(401, "Buffer refused — check the API key, channel and organization")
+    name = payload.get("name", "").strip() or f"buffer:{channel_id[-6:]}"
+    await _upsert_account("buffer", name, auth)
+    return {"status": "connected", "platform": "buffer", "username": name, "mode": mode}
+
+
 async def _run_capture(platform: str):
     _connect_status[platform] = "capturing"
     try:

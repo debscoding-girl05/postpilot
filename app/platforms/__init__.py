@@ -14,10 +14,11 @@ SUPPORTED_PLATFORMS = [
     "twitter",
     "linkedin",
     "tiktok",
+    "buffer",
 ]
 
 # Platforms that use stored API credentials (auth_data) vs a captured browser session.
-CREDENTIAL_PLATFORMS = {"bluesky", "mastodon"}
+CREDENTIAL_PLATFORMS = {"bluesky", "mastodon", "buffer"}
 SESSION_PLATFORMS = {"instagram", "twitter", "linkedin", "tiktok"}
 
 
@@ -47,6 +48,10 @@ def get_driver(platform: str) -> BasePlatform:
         from app.platforms.tiktok import TikTokPlatform
 
         return TikTokPlatform()
+    if platform == "buffer":
+        from app.platforms.buffer import BufferPlatform
+
+        return BufferPlatform()
     raise ValueError(f"Unknown platform: {platform}")
 
 
