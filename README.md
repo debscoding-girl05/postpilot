@@ -6,6 +6,13 @@ A lightweight, single-process social media post automator with a web UI.
 
 Write a post once, pick platforms, schedule it — PostPilot posts automatically.
 
+
+## Try it from your phone (no install)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/debscoding-girl05/postpilot)
+
+Open the link in your phone's browser (Safari or Chrome, signed in to GitHub), tap **Create codespace** and wait about 3 minutes: PostPilot installs and starts by itself. Open the **Ports** tab and tap the globe next to port 8000 (PostPilot). The page is private to your GitHub account. The codespace stops on its own after 30 minutes without use (free plan: about 60 core-hours a month).
+
 ## The human approach
 
 - **Free open APIs** (Bluesky, Mastodon) use official SDKs with app passwords / tokens.

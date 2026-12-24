@@ -1,0 +1,18 @@
+{
+  "name": "PostPilot",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {}
+  },
+  "onCreateCommand": "sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install -q uv && uv sync && mkdir -p data/sessions data/media",
+  "postStartCommand": "nohup uv run uvicorn main:app --host 0.0.0.0 --port 8000 > /tmp/postpilot.log 2>&1 &",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "PostPilot", "onAutoForward": "openBrowser" }
+  },
+  "containerEnv": {
+    "DATA_DIR": "./data",
+    "APP_HOST": "0.0.0.0",
+    "APP_PORT": "8000"
+  }
+}

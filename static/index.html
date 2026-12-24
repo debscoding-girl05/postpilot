@@ -454,6 +454,20 @@
                   </div>
                 </template>
 
+                <!-- Buffer inline form: official API, no browser -->
+                <template x-if="!a.connected && a.platform==='buffer'">
+                  <div class="space-y-2 mt-2">
+                    <input x-model="forms.buffer.api_key" type="password" placeholder="Buffer API key" class="inp w-full p-2 text-sm" />
+                    <input x-model="forms.buffer.channel_id" placeholder="channel id (your LinkedIn in Buffer)" class="inp w-full p-2 text-sm" />
+                    <input x-model="forms.buffer.organization_id" placeholder="organization id (for images and videos)" class="inp w-full p-2 text-sm" />
+                    <label class="flex items-center gap-2 text-xs text-muted">
+                      <input type="checkbox" x-model="forms.buffer.queue" /> Publish on its own (otherwise: drafts you approve in Buffer)
+                    </label>
+                    <button @click="connectBuffer()" class="btn btn-accent w-full py-2 text-sm">Connect</button>
+                    <p class="text-[11px] text-muted">Key from publish.buffer.com → Settings → API. Posts to LinkedIn, X, Threads or Instagram through Buffer.</p>
+                  </div>
+                </template>
+
                 <!-- Session-based platforms -->
                 <template x-if="!a.connected && ['instagram','twitter','linkedin','tiktok'].includes(a.platform)">
                   <div class="mt-2">
@@ -714,8 +728,8 @@
           { id: "history", label: "History", icon: "fluent:history-24-regular" },
           { id: "guide", label: "Guide", icon: "fluent:book-question-mark-24-regular" },
         ],
-        supported: ["bluesky","mastodon","instagram","twitter","linkedin","tiktok"],
-        limits: { twitter:280, instagram:2200, bluesky:300, mastodon:500, linkedin:3000, tiktok:2200 },
+        supported: ["bluesky","mastodon","instagram","twitter","linkedin","tiktok","buffer"],
+        limits: { twitter:280, instagram:2200, bluesky:300, mastodon:500, linkedin:3000, tiktok:2200, buffer:3000 },
         guideSteps: [
           { i:"fluent:plug-connected-24-regular", t:"1. Connect", d:"Paste API keys for Bluesky/Mastodon; for X, LinkedIn & Instagram run ./postpilot-chrome and log in once." },
           { i:"fluent:compose-24-regular", t:"2. Compose", d:"Write your post and pick which platforms to send it to." },
@@ -737,6 +751,7 @@
         forms: {
           bluesky: { handle:"", app_password:"" },
           mastodon: { instance_url:"", access_token:"" },
+          buffer: { api_key:"", channel_id:"", organization_id:"", queue:false },
         },
         composer: { content:"", platforms:[], media:[], when:"", busy:false },
         ai: { enabled:false, busy:false },
@@ -942,18 +957,21 @@
             bluesky:"simple-icons:bluesky", mastodon:"simple-icons:mastodon",
             instagram:"simple-icons:instagram", twitter:"simple-icons:x",
             linkedin:"simple-icons:linkedin", tiktok:"simple-icons:tiktok",
+            buffer:"simple-icons:buffer",
           }[p] || "fluent:question-circle-24-regular";
         },
         brand(p) {
           return {
             bluesky:"#0085ff", mastodon:"#6364ff", instagram:"#e4405f",
             twitter:"#e7e9ea", linkedin:"#0a66c2", tiktok:"#69C9D0",
+            buffer:"#e7e9ea",
           }[p] || "#94a0b8";
         },
         pName(p) {
           return {
             bluesky:"Bluesky", mastodon:"Mastodon", instagram:"Instagram",
             twitter:"Twitter / X", linkedin:"LinkedIn", tiktok:"TikTok",
+            buffer:"Buffer (LinkedIn, X…)",
           }[p] || p;
         },
         fmt(iso) {
@@ -1092,6 +1110,19 @@
             });
             if (!r.ok) throw new Error((await r.json()).detail);
             this.toast("Mastodon connected!");
+            await this.loadAccounts();
+          } catch(e) { this.toast(e.message||"Failed","error"); }
+        },
+        async connectBuffer() {
+          try {
+            const f = this.forms.buffer;
+            const r = await fetch("/api/accounts/connect/buffer", {
+              method:"POST", headers:{"Content-Type":"application/json"},
+              body: JSON.stringify({ api_key:f.api_key, channel_id:f.channel_id,
+                organization_id:f.organization_id, mode: f.queue ? "queue" : "draft" }),
+            });
+            if (!r.ok) throw new Error((await r.json()).detail);
+            this.toast("Buffer connected!");
             await this.loadAccounts();
           } catch(e) { this.toast(e.message||"Failed","error"); }
         },
