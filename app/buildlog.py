@@ -9,8 +9,8 @@ Runs on its own every week (see .github/workflows/build-log.yml):
 - With an AI key (GROQ_API_KEY, or any provider app/ai.py knows), the AI writes the
   posts under strict rules, and any post quoting a number that is not in the commits
   is dropped. Without a key, a plain template post is written instead.
-- Each post gets one real visual from the studio repository (the demo video or a
-  screenshot), uploaded to Buffer from its public URL.
+- Every post gets the studio's demo video (refreshed by the studio repository's
+  video editor), uploaded to Buffer from its public URL.
 - Posts are saved as Buffer DRAFTS for the owner to approve, never published here.
 
 Buffer settings come from the environment: BUFFER_API_KEY and BUFFER_ORGANIZATION_ID
@@ -257,10 +257,9 @@ async def run(repos: list[str], count: int, days: int, dry_run: bool, weekdays=(
     now = dt.datetime.now(PARIS)
     commits = await fetch_commits(repos, now - dt.timedelta(days=days), os.getenv("GITHUB_TOKEN"))
     drafts = await write_posts(commits, count)
-    week = now.isocalendar().week
-    for i, (d, slot) in enumerate(zip(drafts, next_slots(now, len(drafts), weekdays=weekdays))):
+    for d, slot in zip(drafts, next_slots(now, len(drafts), weekdays=weekdays)):
         d.due_at = slot.isoformat()
-        d.media = MEDIA[0] if i == 0 else MEDIA[1 + (week + i) % (len(MEDIA) - 1)]
+        d.media = MEDIA[0]  # the owner wants the studio video on every post
     key, org = os.getenv("BUFFER_API_KEY", ""), os.getenv("BUFFER_ORGANIZATION_ID", "")
     only = [c for c in os.getenv("BUFFER_CHANNEL_IDS", "").split(",") if c.strip()]
     sent = bool(drafts) and not dry_run and bool(key and org)
