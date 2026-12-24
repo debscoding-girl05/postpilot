@@ -1,0 +1,39 @@
+name: Build log
+
+# PostPilot's weekly build-in-public run: reads the week's commits, writes posts
+# (with AI when GROQ_API_KEY is set), attaches a studio video or screenshot, and
+# saves them as Buffer DRAFTS for Monday and Wednesday at 12:15 (Paris).
+# Nothing is published here: the owner approves each draft in Buffer.
+# Without BUFFER_API_KEY it is a dry run: the posts show in the run's summary.
+
+on:
+  schedule:
+    - cron: '47 9 * * 4' # Thursdays 09:47 UTC (10:47 Paris in winter)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only show the posts, send nothing to Buffer'
+        type: boolean
+        default: false
+
+jobs:
+  posts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --no-dev
+      - name: Write the week's posts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_CHANNEL_ID: 6b2c3c8401be4a856cd02d7b
+          BUFFER_ORGANIZATION_ID: 6b2c3a9ce56467bb9dfa06a4
+        run: >
+          uv run python -m app.buildlog
+          --repos debscoding-girl05/3dfloor_proj-aiagent_manager,debscoding-girl05/postpilot
+          --posts 2 ${{ inputs.dry_run && '--dry-run' || '' }}
