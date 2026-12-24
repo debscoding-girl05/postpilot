@@ -253,8 +253,32 @@ def summary(drafts: list[Draft], sent: bool) -> str:
     return "\n".join(lines)
 
 
+async def check_setup() -> str:
+    """Report whether the Buffer key and the AI key work, without creating anything."""
+    lines = ["# Setup check", ""]
+    key, org = os.getenv("BUFFER_API_KEY", ""), os.getenv("BUFFER_ORGANIZATION_ID", "")
+    if not key:
+        lines.append("- Buffer: BUFFER_API_KEY is missing")
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                channels = await buf.list_channels(client, key, org)
+            names = ", ".join(f"{c['service']} ({c['name']})" for c in channels) or "none linked yet"
+            lines.append(f"- Buffer: key works. Channels: {names}")
+        except Exception as exc:  # noqa: BLE001 - reported to the owner
+            lines.append(f"- Buffer: key refused ({str(exc)[:120]})")
+    lines.append(f"- AI writer: {'on (' + str(ai.provider()) + ')' if ai.is_enabled() else 'off: GROQ_API_KEY is missing, template posts'}")
+    return "\n".join(lines) + "\n"
+
+
 async def run(repos: list[str], count: int, days: int, dry_run: bool, weekdays=(0, 2, 4)) -> list[Draft]:
     now = dt.datetime.now(PARIS)
+    if dry_run:
+        report = await check_setup()
+        print(report)
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+                fh.write(report + "\n")
     commits = await fetch_commits(repos, now - dt.timedelta(days=days), os.getenv("GITHUB_TOKEN"))
     drafts = await write_posts(commits, count)
     for d, slot in zip(drafts, next_slots(now, len(drafts), weekdays=weekdays)):
