@@ -1,0 +1,26 @@
+name: Tests
+
+# Runs PostPilot's test suite on every push and pull request, plus a real check
+# that the music generator works end to end (it is used by Deb's Agent Studio).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: uv sync
+      - run: uv run pytest -q
+      - name: Music smoke test
+        run: |
+          ffmpeg -v error -f lavfi -i testsrc=size=320x240:duration=4 -pix_fmt yuv420p /tmp/in.mp4
+          python3 -m app.music --video /tmp/in.mp4 --out /tmp/out.mp4 --seed 3
+          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 /tmp/out.mp4 | grep -q audio

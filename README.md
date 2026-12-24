@@ -1,5 +1,7 @@
 # PostPilot
 
+[![Tests](https://github.com/debscoding-girl05/postpilot/actions/workflows/tests.yml/badge.svg)](https://github.com/debscoding-girl05/postpilot/actions/workflows/tests.yml)
+
 A lightweight, single-process social media post automator with a web UI.
 
 Write a post once, pick platforms, schedule it — PostPilot posts automatically.
