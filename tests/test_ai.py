@@ -64,7 +64,7 @@ async def test_generate_caption_groq(monkeypatch):
     assert out == "Polished caption ✨ #launch"
     assert "api.groq.com" in captured["url"] and captured["url"].endswith("/chat/completions")
     assert captured["headers"]["Authorization"] == "Bearer gsk-test"
-    assert captured["json"]["model"] == "llama-3.3-70b-versatile"
+    assert captured["json"]["model"] == "openai/gpt-oss-120b"
     # Tightest limit among twitter(280)/bluesky(300) should be referenced.
     assert "280" in captured["json"]["messages"][1]["content"]
 
