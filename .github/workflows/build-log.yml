@@ -15,6 +15,10 @@ on:
         description: 'Only show the posts, send nothing to Buffer'
         type: boolean
         default: false
+      posts:
+        description: 'How many posts to write (1 for a quick test)'
+        type: number
+        default: 3
 
 jobs:
   posts:
@@ -35,4 +39,4 @@ jobs:
         run: >
           uv run python -m app.buildlog
           --repos debscoding-girl05/3dfloor_proj-aiagent_manager,debscoding-girl05/postpilot
-          --posts 3 ${{ inputs.dry_run && '--dry-run' || '' }}
+          --posts ${{ inputs.posts || 3 }} ${{ inputs.dry_run && '--dry-run' || '' }}
