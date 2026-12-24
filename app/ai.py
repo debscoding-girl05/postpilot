@@ -9,7 +9,7 @@ Env vars:
   CAPTION_PROVIDER          "groq" | "xai" | "gemini" (default: auto-detect)
 
   GROQ_API_KEY              Groq key (free: console.groq.com)
-  GROQ_MODEL                default: llama-3.3-70b-versatile
+  GROQ_MODEL                default: openai/gpt-oss-120b (Groq retired llama-3.3-70b-versatile)
 
   XAI_API_KEY / GROK_API_KEY    xAI key
   GROK_MODEL                default: grok-3
@@ -32,7 +32,7 @@ PROVIDERS = {
         "keys": ["GROQ_API_KEY"],
         "base": "https://api.groq.com/openai/v1",
         "model_env": "GROQ_MODEL",
-        "default_model": "llama-3.3-70b-versatile",
+        "default_model": "openai/gpt-oss-120b",
     },
     "xai": {
         "keys": ["XAI_API_KEY", "GROK_API_KEY"],
@@ -114,7 +114,7 @@ async def _chat(system: str, user_prompt: str) -> str:
             headers={"Authorization": f"Bearer {api_key}"},
             json={
                 "model": model,
-                "max_tokens": 1024,
+                "max_tokens": 4096,  # reasoning models think before answering
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": user_prompt},

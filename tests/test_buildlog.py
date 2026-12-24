@@ -91,3 +91,15 @@ async def test_send_to_buffer_drafts_every_channel_with_its_own_text(monkeypatch
     assert all(i["saveToDraft"] is True for i in sent)
     assert sent[2]["metadata"]["instagram"]["type"] == "reel"
     assert set(draft.buffer_ids) == {"linkedin", "bluesky", "instagram"}
+
+
+@pytest.mark.asyncio
+async def test_write_posts_survives_an_ai_error(monkeypatch):
+    monkeypatch.setattr(bl.ai, "is_enabled", lambda: True)
+
+    async def broken(system, prompt):
+        raise RuntimeError("404 model not found")
+
+    monkeypatch.setattr(bl.ai, "_chat", broken)
+    drafts = await bl.write_posts([bl.Commit("me/a", "1", "feat: beds", "2026-12-23")], 2)
+    assert drafts and drafts[0].topic == "This week in a"

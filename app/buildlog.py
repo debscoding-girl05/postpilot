@@ -180,7 +180,11 @@ async def write_posts(commits: list[Commit], count: int) -> list[Draft]:
     if not ai.is_enabled():
         return template_posts(commits, count)
     digest = commit_digest(commits)
-    raw = await ai._chat(SYSTEM, f"Write {count} different posts from these commits:\n{digest}")
+    try:
+        raw = await ai._chat(SYSTEM, f"Write {count} different posts from these commits:\n{digest}")
+    except Exception as exc:  # noqa: BLE001 - never lose the week's posts over the AI
+        print(f"AI writer failed ({str(exc)[:160]}); using template posts", file=sys.stderr)
+        return template_posts(commits, count)
     drafts = []
     for post in parse_posts(raw)[:count]:
         text = f"{post.get('linkedin', '')} {post.get('short', '')}"
