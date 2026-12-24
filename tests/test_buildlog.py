@@ -59,3 +59,35 @@ async def test_write_posts_drops_ungrounded_ai_posts(monkeypatch):
     monkeypatch.setattr(bl.ai, "_chat", fake_chat)
     drafts = await bl.write_posts([bl.Commit("me/a", "1", "feat: beds", "2026-12-23")], 2)
     assert [d.topic for d in drafts] == ["good"]
+
+
+@pytest.mark.asyncio
+async def test_send_to_buffer_drafts_every_channel_with_its_own_text(monkeypatch):
+    import httpx
+    import json
+
+    sent = []
+
+    def handler(request):
+        if request.url.host == "uploads.buffer.com":
+            return httpx.Response(200, json={"id": "v1", "type": "video", "status": "ready"})
+        body = json.loads(request.content)
+        if "channels" in body["query"]:
+            return httpx.Response(200, json={"data": {"channels": [
+                {"id": "li", "name": "me", "service": "linkedin"},
+                {"id": "bs", "name": "me", "service": "bluesky"},
+                {"id": "ig", "name": "me", "service": "instagram"},
+            ]}})
+        sent.append(body["variables"]["input"])
+        return httpx.Response(200, json={"data": {"createPost": {"post": {"id": "p", "status": "draft"}}}})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(bl.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(bl.buf.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    draft = bl.Draft("T", "long text", "short text", due_at="2026-12-28T12:15:00+01:00", media=bl.MEDIA[0])
+    await bl.send_to_buffer([draft], "key", "org")
+    assert [i["channelId"] for i in sent] == ["li", "bs", "ig"]
+    assert [i["text"] for i in sent] == ["long text", "short text", "long text"]
+    assert all(i["saveToDraft"] is True for i in sent)
+    assert sent[2]["metadata"]["instagram"]["type"] == "reel"
+    assert set(draft.buffer_ids) == {"linkedin", "bluesky", "instagram"}

@@ -88,3 +88,10 @@ async def test_post_raises_buffer_message(monkeypatch):
     await driver.authenticate({"api_key": "k", "channel_id": "c"})
     with pytest.raises(buf.BufferError, match="locked"):
         await driver.post(PostPayload(content="x"))
+
+
+def test_service_metadata_for_instagram_and_facebook():
+    assert buf.service_metadata("instagram", True) == {"instagram": {"type": "reel", "shouldShareToFeed": True}}
+    assert buf.service_metadata("instagram", False)["instagram"]["type"] == "post"
+    assert buf.service_metadata("facebook", False) == {"facebook": {"type": "post"}}
+    assert buf.service_metadata("linkedin", True) is None

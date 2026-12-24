@@ -10,7 +10,7 @@ Write a post once, pick platforms, schedule it — PostPilot posts automatically
 
 ## Build log on autopilot
 
-Every Thursday the **Build log** workflow reads the week's commits of the studio and PostPilot repositories, writes two posts (with AI when `GROQ_API_KEY` is set, a plain template otherwise), attaches a real studio video or screenshot and saves them as **Buffer drafts** for Monday and Wednesday at 12:15 (Paris). Posts quoting numbers that are not in the commits are dropped. Nothing is published without approval in Buffer.
+Every Thursday the **Build log** workflow reads the week's commits of the studio and PostPilot repositories, writes three posts (with AI when `GROQ_API_KEY` is set, a plain template otherwise), attaches a real studio video or screenshot and saves them as **Buffer drafts** on every channel linked in Buffer (LinkedIn, X, Bluesky, Threads, Instagram…) for Monday, Wednesday and Friday at 12:15 (Paris). Posts quoting numbers that are not in the commits are dropped. Nothing is published without approval in Buffer.
 
 Setup, once: in the repository's Settings → Secrets and variables → Actions, add `BUFFER_API_KEY` (publish.buffer.com → Settings → API) and `GROQ_API_KEY` (free at console.groq.com). Run it by hand from the Actions tab → Build log → Run workflow. Locally: `uv run python -m app.buildlog --repos owner/repo --dry-run`.
 

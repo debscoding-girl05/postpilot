@@ -13,8 +13,10 @@ Runs on its own every week (see .github/workflows/build-log.yml):
   screenshot), uploaded to Buffer from its public URL.
 - Posts are saved as Buffer DRAFTS for the owner to approve, never published here.
 
-Buffer settings come from the environment: BUFFER_API_KEY, BUFFER_CHANNEL_ID,
-BUFFER_ORGANIZATION_ID. Missing ones mean a dry run.
+Buffer settings come from the environment: BUFFER_API_KEY and BUFFER_ORGANIZATION_ID
+(missing ones mean a dry run); BUFFER_CHANNEL_IDS optionally limits the channels.
+Every connected channel gets a draft: LinkedIn, Facebook and Instagram the long text,
+X, Bluesky, Threads and Mastodon the short one.
 """
 from __future__ import annotations
 
@@ -78,7 +80,7 @@ class Draft:
     short: str
     due_at: str = ""
     media: tuple[str, str] | None = None
-    buffer_id: str = ""
+    buffer_ids: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
 
@@ -200,10 +202,14 @@ async def upload_from_url(client: httpx.AsyncClient, api_key: str, org: str, url
     return res.json()
 
 
-async def send_to_buffer(drafts: list[Draft], api_key: str, channel: str, org: str) -> None:
+async def send_to_buffer(drafts: list[Draft], api_key: str, org: str, channel_ids: list[str] | None = None) -> list[dict]:
+    """Save each post as a draft on every connected Buffer channel (or only `channel_ids`)."""
     async with httpx.AsyncClient(timeout=120) as client:
+        channels = await buf.list_channels(client, api_key, org)
+        if channel_ids:
+            channels = [c for c in channels if c["id"] in channel_ids]
         driver = buf.BufferPlatform()
-        driver._auth = {"api_key": api_key, "channel_id": channel, "organization_id": org, "mode": "draft"}
+        driver._auth = {"api_key": api_key, "organization_id": org, "mode": "draft"}
         for d in drafts:
             assets = None
             if d.media:
@@ -215,25 +221,39 @@ async def send_to_buffer(drafts: list[Draft], api_key: str, channel: str, org: s
                     assets = [entry] if asset.get("status", "ready") == "ready" else None
                 except Exception as exc:  # post text only
                     d.notes.append(f"media skipped: {exc}")
-            data = await driver._graphql(client, buf._CREATE_POST, {
-                "input": buf.build_post_input(d.linkedin, channel, mode="draft", due_at=d.due_at, assets=assets),
-            })
-            result = data["createPost"]
-            if "post" not in result:
-                raise buf.BufferError(result.get("message", "Buffer refused the post"))
-            d.buffer_id = result["post"]["id"]
+            has_video = bool(assets and "video" in assets[0])
+            for ch in channels:
+                service = ch["service"]
+                if service in buf.MEDIA_REQUIRED and not assets:
+                    d.notes.append(f"{service}: skipped, it needs an image or a video")
+                    continue
+                text = d.short if service in buf.SHORT_TEXT_SERVICES and d.short else d.linkedin
+                try:
+                    data = await driver._graphql(client, buf._CREATE_POST, {
+                        "input": buf.build_post_input(
+                            text, ch["id"], mode="draft", due_at=d.due_at, assets=assets,
+                            metadata=buf.service_metadata(service, has_video),
+                        ),
+                    })
+                    result = data["createPost"]
+                    if "post" not in result:
+                        raise buf.BufferError(result.get("message", "refused"))
+                    d.buffer_ids[service] = result["post"]["id"]
+                except Exception as exc:
+                    d.notes.append(f"{service}: {exc}")
+        return channels
 
 
 def summary(drafts: list[Draft], sent: bool) -> str:
     lines = [f"# Build log: {len(drafts)} post(s) {'sent to Buffer as drafts' if sent else '(dry run)'}", ""]
     for d in drafts:
         media = d.media[0] if d.media else "none"
-        lines += [f"## {d.topic}", f"For {d.due_at} · media: {media}" + (f" · Buffer {d.buffer_id}" if d.buffer_id else ""),
+        lines += [f"## {d.topic}", f"For {d.due_at} · media: {media}" + (f" · Buffer drafts: {', '.join(d.buffer_ids)}" if d.buffer_ids else ""),
                   "", d.linkedin, "", f"Short: {d.short}", *[f"_{n}_" for n in d.notes], ""]
     return "\n".join(lines)
 
 
-async def run(repos: list[str], count: int, days: int, dry_run: bool, weekdays=(0, 2)) -> list[Draft]:
+async def run(repos: list[str], count: int, days: int, dry_run: bool, weekdays=(0, 2, 4)) -> list[Draft]:
     now = dt.datetime.now(PARIS)
     commits = await fetch_commits(repos, now - dt.timedelta(days=days), os.getenv("GITHUB_TOKEN"))
     drafts = await write_posts(commits, count)
@@ -241,10 +261,11 @@ async def run(repos: list[str], count: int, days: int, dry_run: bool, weekdays=(
     for i, (d, slot) in enumerate(zip(drafts, next_slots(now, len(drafts), weekdays=weekdays))):
         d.due_at = slot.isoformat()
         d.media = MEDIA[0] if i == 0 else MEDIA[1 + (week + i) % (len(MEDIA) - 1)]
-    key, channel, org = (os.getenv(k, "") for k in ("BUFFER_API_KEY", "BUFFER_CHANNEL_ID", "BUFFER_ORGANIZATION_ID"))
-    sent = bool(drafts) and not dry_run and bool(key and channel and org)
+    key, org = os.getenv("BUFFER_API_KEY", ""), os.getenv("BUFFER_ORGANIZATION_ID", "")
+    only = [c for c in os.getenv("BUFFER_CHANNEL_IDS", "").split(",") if c.strip()]
+    sent = bool(drafts) and not dry_run and bool(key and org)
     if sent:
-        await send_to_buffer(drafts, key, channel, org)
+        await send_to_buffer(drafts, key, org, only or None)
     text = summary(drafts, sent)
     print(text)
     if os.getenv("GITHUB_STEP_SUMMARY"):
@@ -256,9 +277,9 @@ async def run(repos: list[str], count: int, days: int, dry_run: bool, weekdays=(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Turn a week of commits into Buffer drafts.")
     parser.add_argument("--repos", required=True, help="comma-separated owner/name list")
-    parser.add_argument("--posts", type=int, default=2)
+    parser.add_argument("--posts", type=int, default=3)
     parser.add_argument("--days", type=int, default=7)
-    parser.add_argument("--weekdays", default="0,2", help="posting days, 0 = Monday (default Mon, Wed)")
+    parser.add_argument("--weekdays", default="0,2,4", help="posting days, 0 = Monday (default Mon, Wed, Fri)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     repos = [r.strip() for r in args.repos.split(",") if r.strip()]

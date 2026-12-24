@@ -38,9 +38,23 @@ mutation CreatePost($input: CreatePostInput!) {
 
 _CHANNELS = """
 query Channels($org: OrganizationId!) {
-  channels(input: { organizationId: $org }) { id name service }
+  channels(input: { organizationId: $org }) { id name service isDisconnected }
 }
 """
+
+# Networks that take the short text; the others take the long one.
+SHORT_TEXT_SERVICES = {"twitter", "bluesky", "threads", "mastodon"}
+# Networks that refuse a post without an image or video.
+MEDIA_REQUIRED = {"instagram", "tiktok", "pinterest", "youtube"}
+
+
+def service_metadata(service: str, has_video: bool) -> dict | None:
+    """Per-network settings Buffer requires (Instagram and Facebook need a post type)."""
+    if service == "instagram":
+        return {"instagram": {"type": "reel" if has_video else "post", "shouldShareToFeed": True}}
+    if service == "facebook":
+        return {"facebook": {"type": "post"}}
+    return None
 
 
 class BufferError(RuntimeError):
@@ -53,6 +67,7 @@ def build_post_input(
     mode: str = "draft",
     due_at: str | None = None,
     assets: list[dict] | None = None,
+    metadata: dict | None = None,
 ) -> dict:
     """Build the createPost input. Pure: no network, easy to test.
 
@@ -71,6 +86,8 @@ def build_post_input(
         data["saveToDraft"] = True
     if assets:
         data["assets"] = assets
+    if metadata:
+        data["metadata"] = metadata
     return data
 
 
@@ -88,6 +105,20 @@ def asset_entry(asset: dict) -> dict:
     if kind == "video":
         return {"video": {"id": asset["id"]}}
     return {"image": {"id": asset["id"], "metadata": {"altText": ""}}}
+
+
+async def list_channels(client: httpx.AsyncClient, api_key: str, organization_id: str) -> list[dict]:
+    """The organization's connected channels: [{id, name, service}]."""
+    res = await client.post(
+        API_URL,
+        json={"query": _CHANNELS, "variables": {"org": organization_id}},
+        headers={"Authorization": f"Bearer {api_key}"},
+    )
+    res.raise_for_status()
+    body = res.json()
+    if body.get("errors"):
+        raise BufferError(body["errors"][0].get("message", "Buffer API error"))
+    return [c for c in body["data"]["channels"] if not c.get("isDisconnected")]
 
 
 class BufferPlatform(BasePlatform):
@@ -169,4 +200,5 @@ class BufferPlatform(BasePlatform):
         return result["post"]["id"]
 
 
-__all__ = ["BufferPlatform", "BufferError", "build_post_input", "upload_metadata", "asset_entry"]
+__all__ = ["BufferPlatform", "BufferError", "build_post_input", "upload_metadata", "asset_entry",
+           "list_channels", "service_metadata", "SHORT_TEXT_SERVICES", "MEDIA_REQUIRED"]
